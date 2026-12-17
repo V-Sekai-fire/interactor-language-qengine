@@ -220,10 +220,11 @@ endif()
 # [t2-scaffold] no-GPU known-answer test for the Bonsai ternary GGUF codec and its INT4 scaffold
 # packing (tools/qformats/ternary_gguf.py). Pure Python + numpy, supplied by the nix devshell.
 find_program(QE_PYTHON3 python3)
-if(QE_PYTHON3 AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/ternary_gguf_unit.py)
-  add_test(NAME ternary_gguf_unit
-           COMMAND ${QE_PYTHON3} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ternary_gguf_unit.py)
-endif()
+foreach(pyt ternary_gguf_unit gguf_reader_unit)
+  if(QE_PYTHON3 AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${pyt}.py)
+    add_test(NAME ${pyt} COMMAND ${QE_PYTHON3} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/${pyt}.py)
+  endif()
+endforeach()
 
 # GLM-5.3-Flash engine; only where src/glm is present
 # [win] not on Windows: GCC-only flags (-mtune), cuBLAS not in the Windows toolkit set, no Windows GLM target
