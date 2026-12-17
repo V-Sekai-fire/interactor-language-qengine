@@ -220,7 +220,7 @@ endif()
 # [t2-scaffold] no-GPU known-answer test for the Bonsai ternary GGUF codec and its INT4 scaffold
 # packing (tools/qformats/ternary_gguf.py). Pure Python + numpy, supplied by the nix devshell.
 find_program(QE_PYTHON3 python3)
-foreach(pyt ternary_gguf_unit gguf_reader_unit)
+foreach(pyt ternary_gguf_unit gguf_reader_unit convert_bonsai_ternary_unit)
   if(QE_PYTHON3 AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${pyt}.py)
     add_test(NAME ${pyt} COMMAND ${QE_PYTHON3} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/${pyt}.py)
   endif()
