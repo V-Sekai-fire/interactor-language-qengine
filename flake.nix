@@ -19,6 +19,9 @@
 
       cuda = pkgs.cudaPackages_13_1.cudatoolkit; # nvcc 13.1
 
+      # Converter + its no-GPU known-answer tests (tools/qformats/*.py, tests/*_unit.py).
+      python = pkgs.python3.withPackages (ps: [ ps.numpy ]);
+
       # Default SASS target. sm_86 runs on both cards of this host (RTX 3090 + RTX 4090); one CUDA
       # arch per build (CMake refuses a list for a single object). Override with
       # -DCMAKE_CUDA_ARCHITECTURES=89 for a 4090-only build.
@@ -34,6 +37,7 @@
           pkgs.git
           pkgs.curl
           cuda # nvcc 13.1, cudart, cuda_driver stub, cublas (qglm)
+          python # python3 + numpy, for the converter and its ctest
         ];
 
         # A narrow symlink dir exposing ONLY the NVIDIA driver's userspace libs (libcuda etc.) so

@@ -1,0 +1,20 @@
+QEngine (V-Sekai fork)
+======================
+
+This repository is MIT-licensed (see LICENSE), except for the files noted
+below, which are derived from third-party Apache-2.0 sources and keep the
+Apache License 2.0 (see LICENSES/Apache-2.0.txt). Each such file carries an
+SPDX-License-Identifier and a lineage note in its header.
+
+Ternary (t2 / PQ2_0 / PTQ1_0) handling
+--------------------------------------
+  tools/qformats/ternary_gguf.py
+  tests/ternary_gguf_unit.py
+
+  Ported from the ternary GGUF decoders of
+  V-Sekai-fire/interactor-language-ninfer
+  (tools/convert/sources/gguf.py), which descends from the "ninfer-all"
+  fork and the upstream NInfer project. Apache-2.0.
+
+  The block-decode algorithms (PQ2_0 2-bit codes; PTQ1_0 base-3, five trits
+  per byte) are a faithful re-implementation of that source.
