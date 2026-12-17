@@ -323,9 +323,12 @@ def convert(gguf: GGUFFile, out_dir: Path, mtp_layers: int = 0) -> dict[str, Any
     w = SafeTensorsWriter()
     LM = "model.language_model."
 
-    # Top level.
+    # Top level. embed and lm_head are dense BF16 the qengine way: QEngine mmaps the
+    # embedding and quantizes lm_head itself at load (gather_bf16 / quantize_w4_rtn,
+    # src/model.cpp lm_head load). lm_head.weight stays in the rotated basis (it consumes
+    # the rotated final hidden); token_embd is inverse-rotated and its basis is a 3b item.
     w.add_bf16(LM + "embed_tokens.weight", ternary_dense_bf16_bits(gguf, "token_embd.weight"))
-    w.add_packed("lm_head", *ternary_ct_pack(gguf, "output.weight"))
+    w.add_bf16("lm_head.weight", ternary_dense_bf16_bits(gguf, "output.weight"))
     w.add_bf16(LM + "norm.weight", norm_weight_bits(gguf.read_direct("output_norm.weight"), offset=True))
 
     hd, kd = g.gdn_head_dim, g.gdn_key_dim

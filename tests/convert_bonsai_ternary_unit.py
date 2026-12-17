@@ -202,8 +202,15 @@ def main() -> int:
         assert "model.language_model.embed_tokens.weight" in {k for k in st}
         assert st["model.language_model.embed_tokens.weight"][0] == "BF16"
         assert "model.language_model.embed_tokens.weight_packed" not in st
-        # lm_head is INT4 with the load_lin-stripped key.
-        assert "lm_head.weight_packed" in st and "lm_head.weight_scale" in st
+        # (h) lm_head is dense BF16 (the load path is gather_bf16, which CHECKs BF16).
+        # Bit-exact vs the converter: raw bf16 bits == f32_to_bf16_bits(trits * scales).
+        assert st["lm_head.weight"][0] == "BF16"
+        trits, scales = store["output.weight"]
+        want_bits = cv.f32_to_bf16_bits(
+            trits.reshape(VOCAB, H).astype(np.float32)
+            * (scales.astype(np.float32).reshape(VOCAB, 1)).repeat(tg.TERNARY_GROUP, axis=1))
+        assert np.array_equal(st["lm_head.weight"][1], want_bits), "lm_head bf16 bits differ"
+        assert "lm_head.weight_packed" not in st and "lm_head.weight_scale" not in st
 
         # config.json: the fields config.cpp reads.
         assert cfg["hidden_size"] == H and cfg["num_hidden_layers"] == 2
