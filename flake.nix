@@ -67,8 +67,75 @@
           echo "  (build dir is kept under \$HOME, not /mnt/fire: that pool is caseinsensitive)"
         '';
       };
+      # The engine, built the way the devshell builds it: nvcc 13.1 with gcc15, SASS for the cards
+      # this workspace has. CMake refuses a list for a single object, so one arch per build.
+      qengine = (pkgs.stdenv.mkDerivation.override { stdenv = pkgs.gcc15Stdenv; }) {
+        pname = "qengine";
+        version = builtins.readFile ./VERSION;
+        src = ./.;
+        nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.git pkgs.curl cuda ];
+        cmakeFlags = [
+          "-DCMAKE_BUILD_TYPE=Release"
+          "-DCMAKE_CUDA_ARCHITECTURES=${cudaArch}"
+          "-DCMAKE_CUDA_COMPILER=${cuda}/bin/nvcc"
+        ];
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out/lib $out/bin $out/app
+          cp -r build/libqengine.so build/libqflash.so build/libqflash_q35.so build/flash_run $out/bin/ 2>/dev/null || true
+          cp -r server $out/app/
+          cp -r data $out/app/ 2>/dev/null || true
+          cp -r requirements.txt $out/app/ 2>/dev/null || true
+          runHook postInstall
+        '';
+      };
+
+      # The weights inside the image, not mounted: 43 GB of int4 experts. Point this at the bf16
+      # copy (Qwen4-35B-A3B-ja-clean, 106 GB) for the unquantised model.
+      modelDir = "/home/setup/models/Qwen4-35B-A3B-QEngine-base";
+
+      qwen4Model = pkgs.stdenv.mkDerivation {
+        pname = "qwen4-35b-a3b-qengine";
+        version = "0.1";
+        dontUnpack = true;
+        buildPhase = "true";
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out/models
+          cp -r --no-preserve=mode ${modelDir} $out/models/
+          chmod -R u+w $out
+          runHook postInstall
+        '';
+      };
+
+      pythonEnv = pkgs.python3.withPackages (ps: [ ps.numpy ps.fastapi ps.uvicorn ]);
+
     in
     {
       devShells.${system}.default = shell;
+
+      # `nix build .#qwen4Image` writes a tarball for `docker load` or `podman load`. The image is
+      # tens of gigabytes because the model is in it; that is what "baked in" means here, and it is
+      # the opposite of the base Dockerfile's convention of mounting the model.
+      packages.${system}.qwen4Image = pkgs.dockerTools.buildLayeredImage {
+        name = "qengine-qwen4";
+        tag = "0.1";
+        contents = [ qengine qwen4Model pythonEnv pkgs.busybox ];
+        config = {
+          Cmd = [
+            "${pythonEnv}/bin/python"
+            "/bin/qengine/app/server/app.py"
+            "--port"
+            "8100"
+          ];
+          Env = [
+            "QE_MODEL=/bin/qwen4-35b-a3b-qengine/models/Qwen4-35B-A3B-QEngine-base"
+            "LD_LIBRARY_PATH=/bin/qengine/lib"
+            "PYTHONPATH=/bin/qengine/app"
+          ];
+          ExposedPorts = { "8100/tcp" = { }; };
+          WorkingDir = "/bin/qengine/app";
+        };
+      };
     };
 }
