@@ -69,11 +69,15 @@
       };
       # The engine, built the way the devshell builds it: nvcc 13.1 with gcc15, SASS for the cards
       # this workspace has. CMake refuses a list for a single object, so one arch per build.
-      qengine = (pkgs.stdenv.mkDerivation.override { stdenv = pkgs.gcc15Stdenv; }) {
+      # gcc15 is what nvcc 13.1 accepts as its host compiler, and the host's own gcc is newer than
+      # that. The devshell exports these; a derivation sets them the same way.
+      qengine = pkgs.stdenv.mkDerivation {
         pname = "qengine";
         version = builtins.readFile ./VERSION;
         src = ./.;
         nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.git pkgs.curl cuda ];
+        CC = "${pkgs.gcc15}/bin/gcc";
+        CXX = "${pkgs.gcc15}/bin/g++";
         cmakeFlags = [
           "-DCMAKE_BUILD_TYPE=Release"
           "-DCMAKE_CUDA_ARCHITECTURES=${cudaArch}"
