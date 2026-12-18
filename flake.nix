@@ -98,15 +98,19 @@
       # copy (Qwen4-35B-A3B-ja-clean, 106 GB) for the unquantised model.
       modelDir = "/home/setup/models/Qwen4-35B-A3B-QEngine-base";
 
+      # The weights are a derivation input, not a path read inside the build: nix's builder sees only
+      # its declared inputs, so naming /home/setup/models there fails with the directory simply absent.
+      # Assigning the path to src is what makes nix copy it into the store and expose it as $src.
       qwen4Model = pkgs.stdenv.mkDerivation {
         pname = "qwen4-35b-a3b-qengine";
         version = "0.1";
+        src = modelDir;
         dontUnpack = true;
         buildPhase = "true";
         installPhase = ''
           runHook preInstall
           mkdir -p $out/models
-          cp -r --no-preserve=mode ${modelDir} $out/models/
+          cp -rL --no-preserve=mode $src $out/models/Qwen4-35B-A3B-QEngine-base
           chmod -R u+w $out
           runHook postInstall
         '';
